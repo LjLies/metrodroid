@@ -1,0 +1,155 @@
+{
+    "tagId": "04a1a2a3a4a5a1",
+    "scannedAt": {
+        "timeInMillis": 1795793376580,
+        "tz": "Europe/Rome"
+    },
+    "mifareUltralight": {
+        "cardModel": "EV1_MF0UL21",
+        "pages": [
+            {
+                "data": "04a1a28f"
+            },
+            {
+                "data": "a3a4a5a1"
+            },
+            {
+                "data": "03480000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "86080000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "b0266cf7"
+            },
+            {
+                "data": "52e4fabb"
+            },
+            {
+                "data": "936a8507"
+            },
+            {
+                "data": "f3b7df8c"
+            },
+            {
+                "data": "38071203"
+            },
+            {
+                "data": "e5d7e15f"
+            },
+            {
+                "data": "4d6103d3"
+            },
+            {
+                "data": "f923ec02"
+            },
+            {
+                "data": "39262000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "38071203"
+            },
+            {
+                "data": "e5d7e15f"
+            },
+            {
+                "data": "fd6103d3"
+            },
+            {
+                "data": "f923ec02"
+            },
+            {
+                "data": "39502000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000001"
+            },
+            {
+                "data": "fbcf7404"
+            },
+            {
+                "data": "6158203b"
+            },
+            {
+                "data": "d17bbc41"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000001"
+            },
+            {
+                "data": "000000bd"
+            },
+            {
+                "data": "000000ff"
+            },
+            {
+                "data": "00050000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            }
+        ],
+        "cardRawModel": {
+            "versionCmd": "0004030101000e03"
+        }
+    },
+    "ulDumper": {
+        "app": "UL Dumper 1.1",
+        "localTime": "2026-11-27 16:29:36 GMT+01:00",
+        "note": "Subito dopo tap in a Mi Domodossola M5",
+        "counters": [
+            393215,
+            0,
+            14848
+        ],
+        "tearingFlags": [
+            null,
+            null,
+            null
+        ],
+        "signature": null,
+        "errors": []
+    }
+}

@@ -73,31 +73,48 @@ class MilanUltralightTest : BaseInstrumentedTest() {
         assertEquals(listOf(0, 0), after.regions.mapNotNull { it.flag })
     }
 
-    private fun MilanUltralightTransitData.loadDates() =
-            recordSlots.mapNotNull { it.loadedOn?.let { d -> "${d.year}-${d.monthNumberOneBased}-${d.day}" } }
+    private fun MilanUltralightTransitData.salePoints() =
+            recordSlots.mapNotNull { it.salePointCode?.toString(16) }
 
+    /** Non-empty tap records as "type@tap-time/journey-start", in area order (A, B). */
     private fun MilanUltralightTransitData.taps() =
-            areas.filter { !it.isEmpty }.map { "${it.tapType}@${it.tapMinuteOfDay}" }
+            areas.filter { !it.isEmpty }.map { "${it.tapType}@${it.tapMinuteOfDay}/${it.journeyStartMinuteOfDay}" }
+
+    private fun hm(h: Int, m: Int) = h * 60 + m
 
     @Test
-    fun testProductLoadDates() {
-        // Top-ups on 19 Nov 2026 (Tre Torri) and 27 Nov 2026 (Garibaldi M5).
-        assertEquals(listOf("2026-11-19"), load("used_after_topup").loadDates())
-        assertEquals(listOf("2026-11-27"), load("a_after_topup").loadDates())
-        // Tickets A and B were topped up at the same machine; their shared record is dated 7 Nov.
-        assertEquals("2026-11-7", load("mi1mi3_loaded_a").loadDates()[1])
-        assertEquals("2026-11-7", load("mi1mi3_loaded_b").loadDates()[0])
+    fun testSalePoints() {
+        assertEquals(listOf("3956"), load("used_after_topup").salePoints())  // Tre Torri
+        assertEquals(listOf("3926"), load("a_after_topup").salePoints())     // Garibaldi M5
+        assertEquals(listOf("3946"), load("a_after_topup_mid_journey").salePoints())  // Domodossola M5
     }
 
     @Test
     fun testTaps() {
         assertEquals(listOf(), load("a_after_topup").taps())
-        // Tap-in at Garibaldi M5 at 18:46, tap-out at Domodossola M5 at 18:58.
-        assertEquals(listOf("1@${18 * 60 + 46}"), load("a_after_tapin").taps())
-        assertEquals(listOf("1@${18 * 60 + 46}", "2@${18 * 60 + 58}"), load("a_after_tapout").taps())
-        assertEquals(18 * 60 + 46, load("a_after_tapout").tapInMinuteOfDay)
-        // The used ticket was validated for a train around 13:40 on 18 Nov.
-        assertEquals(listOf("1@${13 * 60 + 43}"), load("empty").taps())
+        // Journey 1: tap-in at Domodossola M5 16:29 (written to area B), tap-out at Centrale 16:45
+        // (area A). Every record carries the journey start time.
+        assertEquals(listOf("1@${hm(16, 29)}/${hm(16, 29)}"),
+                load("a_trip1_after_tapin").taps())
+        assertEquals(listOf("2@${hm(16, 45)}/${hm(16, 29)}", "1@${hm(16, 29)}/${hm(16, 29)}"),
+                load("a_trip1_after_tapout").taps())
+        // Journey 2: tap-in at Garibaldi M5 18:46, tap-out at Domodossola M5 18:58.
+        assertEquals(listOf("1@${hm(18, 46)}/${hm(18, 46)}"), load("a_after_tapin").taps())
+        assertEquals(listOf("1@${hm(18, 46)}/${hm(18, 46)}", "2@${hm(18, 58)}/${hm(18, 46)}"),
+                load("a_after_tapout").taps())
+        assertEquals(hm(18, 46), load("a_after_tapout").journeyStartMinuteOfDay)
+        // A top-up during the journey keeps the last tap record, so the window is still known.
+        assertEquals(hm(18, 46), load("a_after_topup_mid_journey").journeyStartMinuteOfDay)
+        // The used ticket's train on 18 Nov, around 13:40.
+        assertEquals(listOf("1@${hm(13, 43)}/${hm(13, 43)}"), load("empty").taps())
+    }
+
+    @Test
+    fun testStationCode() {
+        // Domodossola M5 gives the same code for a tap-in and a tap-out on different journeys.
+        val domoIn = load("a_trip1_after_tapin").areas.first { it.tapType == 1 }.stationCode
+        val domoOut = load("a_after_tapout").areas.first { it.tapType == 2 }.stationCode
+        assertEquals(domoIn, domoOut)
     }
 
     @Test

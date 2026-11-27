@@ -23,13 +23,10 @@ import au.id.micolous.metrodroid.multi.Parcelable
 import au.id.micolous.metrodroid.multi.Parcelize
 import au.id.micolous.metrodroid.transit.TransitData
 import au.id.micolous.metrodroid.transit.TransitIdentity
-import au.id.micolous.metrodroid.time.Daystamp
-import au.id.micolous.metrodroid.multi.FormattedString
 import au.id.micolous.metrodroid.ui.HeaderListItem
 import au.id.micolous.metrodroid.ui.ListItem
 import au.id.micolous.metrodroid.ui.ListItemInterface
 import au.id.micolous.metrodroid.util.ImmutableByteArray
-import kotlinx.datetime.LocalDate
 
 /*
  * Milan (STIBM: ATM, Trenord, ...) disposable / reloadable paper tickets on MIFARE Ultralight EV1
@@ -45,19 +42,23 @@ import kotlinx.datetime.LocalDate
  *   6-9    authentication codes, one 32-bit word per region below (6: area A, 7: area B,
  *          8: product slot 1, 9: product slot 2); rewritten whenever that region changes
  *   10-16  product slot 1   } a top-up writes the new product into one slot and clears the
- *   17-23  product slot 2   } other; both slots can stay filled (not yet understood)
+ *   17-23  product slot 2   } other, unless a journey is still running
  *            bits 0-23     38 07 12: En1545-style network ID (380 = Italy)
- *            bits 56-67    date the product was loaded, in days since 2022-08-25
- *                          (checked against two top-ups 8 days apart)
- *            bits 128-143  same value on two tickets topped up at the same machine: sale
- *                          point / machine code?
- *   24-28  area A: tap-in (journey start) record
- *   29     flag A (0 or 1, meaning unknown)
- *   30-34  area B: tap-out record
- *   35     flag B (0 or 1, meaning unknown)
- *            bits 11-21    local time of day of the tap, in minutes (checked against 3 taps)
+ *            bits 56-67    grows over time (not a day count: two top-ups on the same day
+ *                          differ by one)
+ *            bits 128-143  sale point / machine: 0x3926 Garibaldi M5, 0x3946 Domodossola M5,
+ *                          0x3956 Tre Torri (each seen on two top-ups or two tickets)
+ *   24-28  area A   } tap records; the reader picks the area, so either can hold a tap-in
+ *   30-34  area B   } or a tap-out. Current records use the first 3 pages:
+ *            bits 0-10     constant within a journey (journey ID?)
+ *            bits 11-21    local time of day of this tap, in minutes
  *            bits 38-39    event type: 1 = tap-in, 2 = tap-out
- *          The date of the tap is not decoded yet.
+ *            bits 62-66    same at the same station (station code?)
+ *            bits 72-82    local time of day of the journey's first tap-in, in minutes;
+ *                          copied into every record of the journey
+ *          Checked against 7 taps on 3 journeys. The date of the tap is not decoded yet.
+ *          An older 5-page record format (seen once, as a tap-out) is not decoded.
+ *   29, 35 flags for areas A and B (0 or 1, meaning unknown)
  *
  * Not readable through Metrodroid's dump format, but useful: one-way counter 0 is
  * (number of top-ups << 16) + (0xffff - products not yet used); counter 2 grows with every
@@ -72,7 +73,12 @@ private const val HEADER_MAGIC = 0x86080000.toInt()
 /** Validity of a Mi1-Mi3 ticket from the first tap-in. */
 private const val JOURNEY_MINUTES = 90
 
-private val PRODUCT_DATE_EPOCH = Daystamp(LocalDate(2022, 8, 25))
+/** Sale point codes seen so far (page 14 of a product record). */
+private val SALE_POINTS = mapOf(
+        0x3926 to "Garibaldi M5?",
+        0x3946 to "Domodossola M5?",
+        0x3956 to "Tre Torri?"
+)
 
 private fun hhmm(minutes: Int): String {
     val m = ((minutes % 1440) + 1440) % 1440
@@ -94,19 +100,23 @@ data class MilanUltralightRegion(
     val pagesHex: String
         get() = (0 until data.size / 4).joinToString(" ") { data.sliceOffLen(it * 4, 4).toHexString() }
 
-    /** For product slots: the day the product was loaded. */
-    val loadedOn: Daystamp?
-        get() = if (isEmpty) null else
-            Daystamp(daysSinceEpoch = PRODUCT_DATE_EPOCH.daysSinceEpoch + data.getBitsFromBuffer(56, 12))
-
-    /** For product slots: possibly the sale point / machine. */
+    /** For product slots: the sale point / machine. */
     val salePointCode: Int? get() = if (isEmpty) null else data.getBitsFromBuffer(128, 16)
+
+    /** For areas A/B: true for the current 3-page tap record format. */
+    val isTapRecord: Boolean get() = !isEmpty && data.sliceOffLen(12, 8).isAllZero()
 
     /** For areas A/B: local time of day of the tap, in minutes since midnight. */
     val tapMinuteOfDay: Int? get() = if (isEmpty) null else data.getBitsFromBuffer(11, 11)
 
     /** For areas A/B: 1 = tap-in, 2 = tap-out. */
-    val tapType: Int? get() = if (isEmpty) null else data.getBitsFromBuffer(38, 2)
+    val tapType: Int? get() = if (isTapRecord) data.getBitsFromBuffer(38, 2) else null
+
+    /** For areas A/B: time of day of the journey's first tap-in, in minutes since midnight. */
+    val journeyStartMinuteOfDay: Int? get() = if (isTapRecord) data.getBitsFromBuffer(72, 11) else null
+
+    /** For areas A/B: possibly the station. */
+    val stationCode: Int? get() = if (isTapRecord) data.getBitsFromBuffer(62, 5) else null
 
     fun listItems(): List<ListItemInterface> {
         val title = "$name (pages $firstPage–$lastPage)"
@@ -130,8 +140,8 @@ data class MilanUltralightTransitData(
     override val cardName get() = NAME
 
     override val warning: String
-        get() = "Experimental: decoded from very few samples. Tap dates are not decoded yet, " +
-                "so the 90-minute window assumes the tap-in was today."
+        get() = "Experimental: decoded from very few samples. The date of a journey is not " +
+                "decoded yet, so the 90-minute window assumes it started today."
 
     val recordSlots: List<MilanUltralightRegion>
         get() = regions.filter { it.name.startsWith("Product") }
@@ -139,37 +149,42 @@ data class MilanUltralightTransitData(
     val areas: List<MilanUltralightRegion>
         get() = regions.filter { it.name.startsWith("Area") }
 
-    /** Time of the journey's tap-in (area A), in minutes since midnight; the date is unknown. */
-    val tapInMinuteOfDay: Int?
-        get() = areas.firstOrNull { it.tapType == 1 }?.tapMinuteOfDay
+    /** The most recent tap record (latest time of day; taps after midnight are not handled). */
+    val lastTap: MilanUltralightRegion?
+        get() = areas.filter { it.isTapRecord }.maxByOrNull { it.tapMinuteOfDay ?: -1 }
+
+    /** Time of the last journey's first tap-in, in minutes since midnight; the date is unknown. */
+    val journeyStartMinuteOfDay: Int? get() = lastTap?.journeyStartMinuteOfDay
 
     override val info: List<ListItemInterface>
         get() {
-            val items = mutableListOf<ListItemInterface>(HeaderListItem("Products"))
+            val items = mutableListOf<ListItemInterface>(HeaderListItem("Last journey"))
+            val start = journeyStartMinuteOfDay
+            if (start == null) {
+                items += ListItem("Journey", "none recorded")
+            } else {
+                items += ListItem("Started (first tap-in)", hhmm(start))
+                items += ListItem("$JOURNEY_MINUTES-minute window ends", hhmm(start + JOURNEY_MINUTES) +
+                        " (if it started today)")
+            }
+            for (area in areas.filter { !it.isEmpty }.sortedBy { it.tapMinuteOfDay }) {
+                val label = when (area.tapType) {
+                    1 -> "Tap-in"
+                    2 -> "Tap-out"
+                    null -> "Tap (older record format)"
+                    else -> "Tap, type ${area.tapType}"
+                }
+                val station = area.stationCode?.let { ", station code? ${it.toString(2).padStart(5, '0')}" } ?: ""
+                items += ListItem(label, hhmm(area.tapMinuteOfDay ?: 0) + station)
+            }
+
+            items += HeaderListItem("Products")
             val products = recordSlots.filter { !it.isEmpty }
             if (products.isEmpty())
                 items += ListItem("Products", "none")
-            for (slot in products) {
-                items += ListItem(FormattedString("Loaded on (${slot.name.lowercase()})"), slot.loadedOn?.format())
-                items += ListItem("Sale point code? (${slot.name.lowercase()})", slot.salePointCode?.toString(16))
-            }
-
-            items += HeaderListItem("Last journey")
-            val taps = areas.filter { !it.isEmpty }
-            if (taps.isEmpty())
-                items += ListItem("Taps", "none")
-            for (area in taps) {
-                val label = when (area.tapType) {
-                    1 -> "Tap-in (journey start)"
-                    2 -> "Tap-out"
-                    else -> "Tap, type ${area.tapType}"
-                }
-                items += ListItem(label, hhmm(area.tapMinuteOfDay ?: 0) + " (date not decoded)")
-            }
-            tapInMinuteOfDay?.let {
-                items += ListItem("$JOURNEY_MINUTES-minute window ends", hhmm(it + JOURNEY_MINUTES) +
-                        " (if the tap-in was today)")
-            }
+            for (slot in products)
+                items += ListItem("Sale point (${slot.name.lowercase()})",
+                        slot.salePointCode?.let { SALE_POINTS[it] ?: "code ${it.toString(16)}" })
 
             items += HeaderListItem("Raw data")
             items += recordSlots.flatMap { it.listItems() }

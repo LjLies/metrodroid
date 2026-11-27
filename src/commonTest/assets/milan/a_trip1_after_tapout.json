@@ -1,0 +1,155 @@
+{
+    "tagId": "04a1a2a3a4a5a1",
+    "scannedAt": {
+        "timeInMillis": 1795794359713,
+        "tz": "Europe/Rome"
+    },
+    "mifareUltralight": {
+        "cardModel": "EV1_MF0UL21",
+        "pages": [
+            {
+                "data": "04a1a28f"
+            },
+            {
+                "data": "a3a4a5a1"
+            },
+            {
+                "data": "03480000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "86080000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "6f677299"
+            },
+            {
+                "data": "a67c722f"
+            },
+            {
+                "data": "6d5ae8b4"
+            },
+            {
+                "data": "a39b489a"
+            },
+            {
+                "data": "38071203"
+            },
+            {
+                "data": "e5d7e15f"
+            },
+            {
+                "data": "4d6103d3"
+            },
+            {
+                "data": "f923ec02"
+            },
+            {
+                "data": "39262000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "38071203"
+            },
+            {
+                "data": "e5d7e15f"
+            },
+            {
+                "data": "fd6103d3"
+            },
+            {
+                "data": "f923ec02"
+            },
+            {
+                "data": "39502000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "fbcfb404"
+            },
+            {
+                "data": "62582039"
+            },
+            {
+                "data": "f17bbc41"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000001"
+            },
+            {
+                "data": "fbcf7404"
+            },
+            {
+                "data": "6158203b"
+            },
+            {
+                "data": "d17bbc41"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000001"
+            },
+            {
+                "data": "000000bd"
+            },
+            {
+                "data": "000000ff"
+            },
+            {
+                "data": "00050000"
+            },
+            {
+                "data": "00000000"
+            },
+            {
+                "data": "00000000"
+            }
+        ],
+        "cardRawModel": {
+            "versionCmd": "0004030101000e03"
+        }
+    },
+    "ulDumper": {
+        "app": "UL Dumper 1.1",
+        "localTime": "2026-11-27 16:45:59 GMT+01:00",
+        "note": "Right after tapping out at Centrale M2",
+        "counters": [
+            393215,
+            0,
+            15616
+        ],
+        "tearingFlags": [
+            null,
+            null,
+            null
+        ],
+        "signature": null,
+        "errors": []
+    }
+}
