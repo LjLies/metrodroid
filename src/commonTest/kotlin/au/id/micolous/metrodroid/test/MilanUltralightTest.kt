@@ -73,6 +73,33 @@ class MilanUltralightTest : BaseInstrumentedTest() {
         assertEquals(listOf(0, 0), after.regions.mapNotNull { it.flag })
     }
 
+    private fun MilanUltralightTransitData.loadDates() =
+            recordSlots.mapNotNull { it.loadedOn?.let { d -> "${d.year}-${d.monthNumberOneBased}-${d.day}" } }
+
+    private fun MilanUltralightTransitData.taps() =
+            areas.filter { !it.isEmpty }.map { "${it.tapType}@${it.tapMinuteOfDay}" }
+
+    @Test
+    fun testProductLoadDates() {
+        // Top-ups on 19 Nov 2026 (Tre Torri) and 27 Nov 2026 (Garibaldi M5).
+        assertEquals(listOf("2026-11-19"), load("used_after_topup").loadDates())
+        assertEquals(listOf("2026-11-27"), load("a_after_topup").loadDates())
+        // Tickets A and B were topped up at the same machine; their shared record is dated 7 Nov.
+        assertEquals("2026-11-7", load("mi1mi3_loaded_a").loadDates()[1])
+        assertEquals("2026-11-7", load("mi1mi3_loaded_b").loadDates()[0])
+    }
+
+    @Test
+    fun testTaps() {
+        assertEquals(listOf(), load("a_after_topup").taps())
+        // Tap-in at Garibaldi M5 at 18:46, tap-out at Domodossola M5 at 18:58.
+        assertEquals(listOf("1@${18 * 60 + 46}"), load("a_after_tapin").taps())
+        assertEquals(listOf("1@${18 * 60 + 46}", "2@${18 * 60 + 58}"), load("a_after_tapout").taps())
+        assertEquals(18 * 60 + 46, load("a_after_tapout").tapInMinuteOfDay)
+        // The used ticket was validated for a train around 13:40 on 18 Nov.
+        assertEquals(listOf("1@${13 * 60 + 43}"), load("empty").taps())
+    }
+
     @Test
     fun testSerialMatchesPrintedNumber() {
         // Printed on the (real) ticket as "01-54542119393739012".
