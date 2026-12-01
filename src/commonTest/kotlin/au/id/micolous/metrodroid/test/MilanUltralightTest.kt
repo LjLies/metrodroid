@@ -111,10 +111,11 @@ class MilanUltralightTest : BaseInstrumentedTest() {
 
     @Test
     fun testStationCode() {
-        // Domodossola M5 gives the same code for a tap-in and a tap-out on different journeys.
+        // Domodossola M5 gives the same 11-bit code for a tap-in and an exit on different journeys.
         val domoIn = load("a_trip1_after_tapin").areas.first { it.tapType == 1 }.stationCode
         val domoOut = load("a_after_tapout").areas.first { it.tapType == 2 }.stationCode
         assertEquals(domoIn, domoOut)
+        assertEquals(0x1de, domoIn)
     }
 
     @Test

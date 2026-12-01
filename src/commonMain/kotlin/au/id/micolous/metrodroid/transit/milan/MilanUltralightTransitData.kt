@@ -51,13 +51,16 @@ import au.id.micolous.metrodroid.util.ImmutableByteArray
  *                          (machines 0 and 6). Not the stop IDs of ATM's GTFS feed.
  *   24-28  area A   } tap records; the reader picks the area, so either can hold a tap-in
  *   30-34  area B   } or a tap-out. Current records use the first 3 pages:
- *            bits 0-10     constant within a journey (journey ID?)
+ *            bits 0-10     constant within a journey; +1 when a top-up copies the record
  *            bits 11-21    local time of day of this tap, in minutes
- *            bits 38-39    event type: 1 = tap-in, 2 = tap-out
- *            bits 62-66    same at the same station (station code?)
+ *            bits 38-39    1 = the journey's first tap-in, 2 = any later validation (exit,
+ *                          or re-entry within the journey)
+ *            bits 56-66    station; two neighbouring stations seem to share a code
  *            bits 72-82    local time of day of the journey's first tap-in, in minutes;
  *                          copied into every record of the journey
- *          Checked against 7 taps on 3 journeys. The date of the tap is not decoded yet.
+ *            page 4        0x20000000 from a re-entry onwards
+ *          Checked against 16 taps on 6 journeys over 3 days. No tap date was found in any
+ *          readable field: it may exist only inside the authentication code.
  *          An older 5-page record format (seen once, as a tap-out) is not decoded.
  *   29, 35 flags for areas A and B (0 or 1, meaning unknown)
  *
@@ -78,7 +81,20 @@ private const val JOURNEY_MINUTES = 90
 private val SALE_POINT_STATIONS = mapOf(
         0x392 to "Garibaldi M5",
         0x394 to "Domodossola M5",
-        0x395 to "Tre Torri"
+        0x395 to "Tre Torri",
+        0x3b5 to "Centrale M2",
+        0x5e0 to "Domodossola FN"
+)
+
+/** Tap record station codes seen so far; neighbouring stations seem to share a code. */
+private val TAP_STATIONS = mapOf(
+        0x1df to "Tre Torri M5",
+        0x1de to "Domodossola / Gerusalemme M5",
+        0x1dc to "Garibaldi M5",
+        0x1b3 to "Garibaldi / Gioia M2",
+        0x1b2 to "Caiazzo M2",
+        0x1cf to "Centrale M2",
+        0x2be to "Domodossola FN"
 )
 
 private fun salePointName(code: Int): String {
@@ -109,20 +125,21 @@ data class MilanUltralightRegion(
     /** For product slots: the sale point / machine. */
     val salePointCode: Int? get() = if (isEmpty) null else data.getBitsFromBuffer(128, 16)
 
-    /** For areas A/B: true for the current 3-page tap record format. */
-    val isTapRecord: Boolean get() = !isEmpty && data.sliceOffLen(12, 8).isAllZero()
+    /** For areas A/B: true for the current 3-page tap record format (page 4 may hold 0x20). */
+    val isTapRecord: Boolean get() = !isEmpty && data.sliceOffLen(13, 7).isAllZero() &&
+            (data[12].toInt() and 0x0f) == 0
 
     /** For areas A/B: local time of day of the tap, in minutes since midnight. */
     val tapMinuteOfDay: Int? get() = if (isEmpty) null else data.getBitsFromBuffer(11, 11)
 
-    /** For areas A/B: 1 = tap-in, 2 = tap-out. */
+    /** For areas A/B: 1 = the journey's first tap-in, 2 = a later validation. */
     val tapType: Int? get() = if (isTapRecord) data.getBitsFromBuffer(38, 2) else null
 
     /** For areas A/B: time of day of the journey's first tap-in, in minutes since midnight. */
     val journeyStartMinuteOfDay: Int? get() = if (isTapRecord) data.getBitsFromBuffer(72, 11) else null
 
-    /** For areas A/B: possibly the station. */
-    val stationCode: Int? get() = if (isTapRecord) data.getBitsFromBuffer(62, 5) else null
+    /** For areas A/B: the station (11 bits). */
+    val stationCode: Int? get() = if (isTapRecord) data.getBitsFromBuffer(56, 11) else null
 
     fun listItems(): List<ListItemInterface> {
         val title = "$name (pages $firstPage–$lastPage)"
@@ -175,12 +192,12 @@ data class MilanUltralightTransitData(
             }
             for (area in areas.filter { !it.isEmpty }.sortedBy { it.tapMinuteOfDay }) {
                 val label = when (area.tapType) {
-                    1 -> "Tap-in"
-                    2 -> "Tap-out"
+                    1 -> "First tap-in"
+                    2 -> "Later validation (exit or re-entry)"
                     null -> "Tap (older record format)"
                     else -> "Tap, type ${area.tapType}"
                 }
-                val station = area.stationCode?.let { ", station code? ${it.toString(2).padStart(5, '0')}" } ?: ""
+                val station = area.stationCode?.let { ", ${TAP_STATIONS[it] ?: "station code " + it.toString(16)}" } ?: ""
                 items += ListItem(label, hhmm(area.tapMinuteOfDay ?: 0) + station)
             }
 
