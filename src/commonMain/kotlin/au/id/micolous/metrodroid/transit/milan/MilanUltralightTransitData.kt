@@ -46,8 +46,9 @@ import au.id.micolous.metrodroid.util.ImmutableByteArray
  *            bits 0-23     38 07 12: En1545-style network ID (380 = Italy)
  *            bits 56-67    grows over time (not a day count: two top-ups on the same day
  *                          differ by one)
- *            bits 128-143  sale point / machine: 0x3926 Garibaldi M5, 0x3946 Domodossola M5,
- *                          0x3956 Tre Torri (each seen on two top-ups or two tickets)
+ *            bits 128-143  sale point: 12-bit station + 4-bit machine. Stations seen:
+ *                          0x392 Garibaldi M5, 0x394 Domodossola M5, 0x395 Tre Torri
+ *                          (machines 0 and 6). Not the stop IDs of ATM's GTFS feed.
  *   24-28  area A   } tap records; the reader picks the area, so either can hold a tap-in
  *   30-34  area B   } or a tap-out. Current records use the first 3 pages:
  *            bits 0-10     constant within a journey (journey ID?)
@@ -73,12 +74,17 @@ private const val HEADER_MAGIC = 0x86080000.toInt()
 /** Validity of a Mi1-Mi3 ticket from the first tap-in. */
 private const val JOURNEY_MINUTES = 90
 
-/** Sale point codes seen so far (page 14 of a product record). */
-private val SALE_POINTS = mapOf(
-        0x3926 to "Garibaldi M5?",
-        0x3946 to "Domodossola M5?",
-        0x3956 to "Tre Torri?"
+/** Sale point stations seen so far (top 12 bits of page 14 of a product record). */
+private val SALE_POINT_STATIONS = mapOf(
+        0x392 to "Garibaldi M5",
+        0x394 to "Domodossola M5",
+        0x395 to "Tre Torri"
 )
+
+private fun salePointName(code: Int): String {
+    val station = SALE_POINT_STATIONS[code shr 4] ?: "station ${(code shr 4).toString(16)}"
+    return "$station? (machine ${code and 0xf})"
+}
 
 private fun hhmm(minutes: Int): String {
     val m = ((minutes % 1440) + 1440) % 1440
@@ -184,7 +190,7 @@ data class MilanUltralightTransitData(
                 items += ListItem("Products", "none")
             for (slot in products)
                 items += ListItem("Sale point (${slot.name.lowercase()})",
-                        slot.salePointCode?.let { SALE_POINTS[it] ?: "code ${it.toString(16)}" })
+                        slot.salePointCode?.let { salePointName(it) })
 
             items += HeaderListItem("Raw data")
             items += recordSlots.flatMap { it.listItems() }
