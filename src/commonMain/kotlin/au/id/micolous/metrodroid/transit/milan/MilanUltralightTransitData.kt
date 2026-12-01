@@ -90,18 +90,45 @@ private val SALE_POINT_STATIONS = mapOf(
 )
 
 /**
- * Stations seen on paper tickets so far. Other numbers are looked up in the RicaricaMi station
- * database, which uses the same numbering (metro = transport type 1, Trenord = 7 or 9).
+ * ATM station numbers. They run consecutively along each line: M5 is 0x3b0 + position from
+ * Bignami (checked on 7 stations), M2 is 0x35c + position from Cascina Gobba as far as
+ * Garibaldi (checked on 3), then one number is skipped before Porta Genova (0x36c). Other
+ * numbers are looked up in the RicaricaMi station database, which uses the same numbering
+ * (metro = transport type 1, Trenord = 7 or 9).
  */
 private val TAP_STATIONS = mapOf(
-        0x3be to "Tre Torri M5",
-        0x3bd to "Domodossola M5",
+        0x3b1 to "Bignami M5",
+        0x3b2 to "Ponale M5",
+        0x3b3 to "Bicocca M5",
+        0x3b4 to "Ca' Granda M5",
+        0x3b5 to "Istria M5",
+        0x3b6 to "Marche M5",
+        0x3b7 to "Zara M5",
+        0x3b8 to "Isola M5",
+        0x3b9 to "Garibaldi FS M5",
+        0x3ba to "Monumentale M5",
+        0x3bb to "Cenisio M5",
         0x3bc to "Gerusalemme M5",
-        0x3b9 to "Garibaldi M5",
-        0x367 to "Garibaldi M2",
-        0x366 to "Gioia M2",
+        0x3bd to "Domodossola M5",
+        0x3be to "Tre Torri M5",
+        0x3bf to "Portello M5",
+        0x3c0 to "Lotto M5",
+        0x3c1 to "Segesta M5",
+        0x3c2 to "San Siro Ippodromo M5",
+        0x3c3 to "San Siro Stadio M5",
+        0x35d to "Cascina Gobba M2",
+        0x35e to "Crescenzago M2",
+        0x35f to "Cimiano M2",
+        0x360 to "Udine M2",
+        0x361 to "Lambrate FS M2",
+        0x362 to "Piola M2",
+        0x363 to "Loreto M2",
         0x364 to "Caiazzo M2",
-        0x39f to "Centrale",
+        0x365 to "Centrale FS M2",
+        0x366 to "Gioia M2",
+        0x367 to "Garibaldi FS M2",
+        0x36c to "Porta Genova M2",
+        0x39f to "Centrale FS (shared M2/M3 gates)",
         0x57d to "Domodossola FN"
 )
 
