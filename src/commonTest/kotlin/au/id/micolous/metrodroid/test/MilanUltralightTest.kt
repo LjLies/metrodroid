@@ -111,11 +111,14 @@ class MilanUltralightTest : BaseInstrumentedTest() {
 
     @Test
     fun testStationCode() {
-        // Domodossola M5 gives the same 11-bit code for a tap-in and an exit on different journeys.
+        // Domodossola M5 gives the same station number for a tap-in and an exit on different
+        // journeys; it is ATM's number, as on the RicaricaMi card (e.g. Garibaldi M5 0x3b9).
         val domoIn = load("a_trip1_after_tapin").areas.first { it.tapType == 1 }.stationCode
         val domoOut = load("a_after_tapout").areas.first { it.tapType == 2 }.stationCode
         assertEquals(domoIn, domoOut)
-        assertEquals(0x1de, domoIn)
+        assertEquals(0x3bd, domoIn)
+        assertEquals(0x3b9, load("a_after_tapin").areas.first { it.tapType == 1 }.stationCode)
+        assertEquals(0x39f, load("a_trip1_after_tapout").areas.first { it.tapType == 2 }.stationCode)
     }
 
     @Test

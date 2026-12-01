@@ -27,6 +27,7 @@ import au.id.micolous.metrodroid.ui.HeaderListItem
 import au.id.micolous.metrodroid.ui.ListItem
 import au.id.micolous.metrodroid.ui.ListItemInterface
 import au.id.micolous.metrodroid.util.ImmutableByteArray
+import au.id.micolous.metrodroid.util.StationTableReader
 
 /*
  * Milan (STIBM: ATM, Trenord, ...) disposable / reloadable paper tickets on MIFARE Ultralight EV1
@@ -55,7 +56,9 @@ import au.id.micolous.metrodroid.util.ImmutableByteArray
  *            bits 11-21    local time of day of this tap, in minutes
  *            bits 38-39    1 = the journey's first tap-in, 2 = any later validation (exit,
  *                          or re-entry within the journey)
- *            bits 56-66    station; two neighbouring stations seem to share a code
+ *            bit 37        set on a re-entry within the journey
+ *            bits 57-67    station: ATM's 11-bit station number, the same one the RicaricaMi
+ *                          card uses (numbers run consecutively along each line)
  *            bits 72-82    local time of day of the journey's first tap-in, in minutes;
  *                          copied into every record of the journey
  *            page 4        0x20000000 from a re-entry onwards
@@ -86,16 +89,31 @@ private val SALE_POINT_STATIONS = mapOf(
         0x5e0 to "Domodossola FN"
 )
 
-/** Tap record station codes seen so far; neighbouring stations seem to share a code. */
+/**
+ * Stations seen on paper tickets so far. Other numbers are looked up in the RicaricaMi station
+ * database, which uses the same numbering (metro = transport type 1, Trenord = 7 or 9).
+ */
 private val TAP_STATIONS = mapOf(
-        0x1df to "Tre Torri M5",
-        0x1de to "Domodossola / Gerusalemme M5",
-        0x1dc to "Garibaldi M5",
-        0x1b3 to "Garibaldi / Gioia M2",
-        0x1b2 to "Caiazzo M2",
-        0x1cf to "Centrale M2",
-        0x2be to "Domodossola FN"
+        0x3be to "Tre Torri M5",
+        0x3bd to "Domodossola M5",
+        0x3bc to "Gerusalemme M5",
+        0x3b9 to "Garibaldi M5",
+        0x367 to "Garibaldi M2",
+        0x366 to "Gioia M2",
+        0x364 to "Caiazzo M2",
+        0x39f to "Centrale",
+        0x57d to "Domodossola FN"
 )
+
+private fun stationName(code: Int): String {
+    TAP_STATIONS[code]?.let { return it }
+    for (transport in listOf(1, 7, 9)) {
+        val station = StationTableReader.getStationNoFallback("ricaricami", code or (transport shl 24),
+                code.toString(16))
+        station?.stationName?.unformatted?.let { return it }
+    }
+    return "station ${code.toString(16)}"
+}
 
 private fun salePointName(code: Int): String {
     val station = SALE_POINT_STATIONS[code shr 4] ?: "station ${(code shr 4).toString(16)}"
@@ -138,8 +156,8 @@ data class MilanUltralightRegion(
     /** For areas A/B: time of day of the journey's first tap-in, in minutes since midnight. */
     val journeyStartMinuteOfDay: Int? get() = if (isTapRecord) data.getBitsFromBuffer(72, 11) else null
 
-    /** For areas A/B: the station (11 bits). */
-    val stationCode: Int? get() = if (isTapRecord) data.getBitsFromBuffer(56, 11) else null
+    /** For areas A/B: ATM's station number (11 bits, as on the RicaricaMi card). */
+    val stationCode: Int? get() = if (isTapRecord) data.getBitsFromBuffer(57, 11) else null
 
     fun listItems(): List<ListItemInterface> {
         val title = "$name (pages $firstPage–$lastPage)"
@@ -197,7 +215,7 @@ data class MilanUltralightTransitData(
                     null -> "Tap (older record format)"
                     else -> "Tap, type ${area.tapType}"
                 }
-                val station = area.stationCode?.let { ", ${TAP_STATIONS[it] ?: "station code " + it.toString(16)}" } ?: ""
+                val station = area.stationCode?.let { ", " + stationName(it) } ?: ""
                 items += ListItem(label, hhmm(area.tapMinuteOfDay ?: 0) + station)
             }
 
