@@ -84,46 +84,46 @@ class MilanUltralightTest : BaseInstrumentedTest() {
 
     @Test
     fun testSalePoints() {
-        assertEquals(listOf("3956"), load("used_after_topup").salePoints())  // Tre Torri
-        assertEquals(listOf("3926"), load("a_after_topup").salePoints())     // Garibaldi M5
-        assertEquals(listOf("3946"), load("a_after_topup_mid_journey").salePoints())  // Domodossola M5
+        assertEquals(listOf("3956"), load("used_after_topup").salePoints())
+        assertEquals(listOf("3926"), load("a_after_topup").salePoints())
+        assertEquals(listOf("3946"), load("a_after_topup_mid_journey").salePoints())
     }
 
     @Test
     fun testTaps() {
         assertEquals(listOf(), load("a_after_topup").taps())
-        // Journey 1: tap-in at Domodossola M5 16:29 (written to area B), tap-out at Centrale 16:45
-        // (area A). Every record carries the journey start time.
+        // Journey 1: tap-in written to area B, tap-out to area A. Every record carries the
+        // journey start time.
         assertEquals(listOf("1@${hm(16, 29)}/${hm(16, 29)}"),
                 load("a_trip1_after_tapin").taps())
         assertEquals(listOf("2@${hm(16, 45)}/${hm(16, 29)}", "1@${hm(16, 29)}/${hm(16, 29)}"),
                 load("a_trip1_after_tapout").taps())
-        // Journey 2: tap-in at Garibaldi M5 18:46, tap-out at Domodossola M5 18:58.
+        // Journey 2: the other way round.
         assertEquals(listOf("1@${hm(18, 46)}/${hm(18, 46)}"), load("a_after_tapin").taps())
         assertEquals(listOf("1@${hm(18, 46)}/${hm(18, 46)}", "2@${hm(18, 58)}/${hm(18, 46)}"),
                 load("a_after_tapout").taps())
         assertEquals(hm(18, 46), load("a_after_tapout").journeyStartMinuteOfDay)
         // A top-up during the journey keeps the last tap record, so the window is still known.
         assertEquals(hm(18, 46), load("a_after_topup_mid_journey").journeyStartMinuteOfDay)
-        // The used ticket's train on 18 Nov, around 13:40.
+        // A train validation.
         assertEquals(listOf("1@${hm(13, 43)}/${hm(13, 43)}"), load("empty").taps())
     }
 
     @Test
     fun testStationCode() {
-        // Domodossola M5 gives the same station number for a tap-in and an exit on different
-        // journeys; it is ATM's number, as on the RicaricaMi card (e.g. Garibaldi M5 0x3b9).
-        val domoIn = load("a_trip1_after_tapin").areas.first { it.tapType == 1 }.stationCode
-        val domoOut = load("a_after_tapout").areas.first { it.tapType == 2 }.stationCode
-        assertEquals(domoIn, domoOut)
-        assertEquals(0x3bd, domoIn)
+        // A station gives the same number for a tap-in and an exit on different journeys; it is
+        // ATM's number, as on the RicaricaMi card.
+        val firstIn = load("a_trip1_after_tapin").areas.first { it.tapType == 1 }.stationCode
+        val laterOut = load("a_after_tapout").areas.first { it.tapType == 2 }.stationCode
+        assertEquals(firstIn, laterOut)
+        assertEquals(0x3bd, firstIn)
         assertEquals(0x3b9, load("a_after_tapin").areas.first { it.tapType == 1 }.stationCode)
         assertEquals(0x39f, load("a_trip1_after_tapout").areas.first { it.tapType == 2 }.stationCode)
     }
 
     @Test
     fun testSerialMatchesPrintedNumber() {
-        // Printed on the (real) ticket as "01-54542119393739012".
+        // The dump has a made-up UID; a real ticket's number is printed as "01-" + this.
         assertEquals("54542119393739012", load("empty").serialNumber)
     }
 
