@@ -47,9 +47,8 @@ import au.id.micolous.metrodroid.util.StationTableReader
  *            bits 0-23     38 07 12: En1545-style network ID (380 = Italy)
  *            bits 56-67    grows over time (not a day count: two top-ups on the same day
  *                          differ by one)
- *            bits 128-143  sale point: 12-bit station + 4-bit machine. Stations seen:
- *                          0x392 Garibaldi M5, 0x394 Domodossola M5, 0x395 Tre Torri
- *                          (machines 0 and 6). Not the stop IDs of ATM's GTFS feed.
+ *            bits 128-143  sale point: 12-bit station + 4-bit machine (known ones are in
+ *                          SALE_POINT_STATIONS). Not the stop IDs of ATM's GTFS feed.
  *   24-28  area A   } tap records; the reader picks the area, so either can hold a tap-in
  *   30-34  area B   } or a tap-out. Current records use the first 3 pages:
  *            bits 0-10     constant within a journey; +1 when a top-up copies the record
@@ -62,7 +61,7 @@ import au.id.micolous.metrodroid.util.StationTableReader
  *            bits 72-82    local time of day of the journey's first tap-in, in minutes;
  *                          copied into every record of the journey
  *            page 4        0x20000000 from a re-entry onwards
- *          Checked against 16 taps on 6 journeys over 3 days. No tap date was found in any
+ *          Checked against taps on several journeys. No tap date was found in any
  *          readable field: it may exist only inside the authentication code.
  *          An older 5-page record format (seen once, as a tap-out) is not decoded.
  *   29, 35 flags for areas A and B (0 or 1, meaning unknown)
@@ -80,7 +79,7 @@ private const val HEADER_MAGIC = 0x86080000.toInt()
 /** Validity of a Mi1-Mi3 ticket from the first tap-in. */
 private const val JOURNEY_MINUTES = 90
 
-/** Sale point stations seen so far (top 12 bits of page 14 of a product record). */
+/** Known sale point stations (top 12 bits of page 14 of a product record). */
 private val SALE_POINT_STATIONS = mapOf(
         0x392 to "Garibaldi M5",
         0x394 to "Domodossola M5",
@@ -91,8 +90,8 @@ private val SALE_POINT_STATIONS = mapOf(
 
 /**
  * ATM station numbers. They run consecutively along each line: M5 is 0x3b0 + position from
- * Bignami (checked on 7 stations), M2 is 0x35c + position from Cascina Gobba as far as
- * Garibaldi (checked on 3), then one number is skipped before Porta Genova (0x36c). Other
+ * Bignami, M2 is 0x35c + position from Cascina Gobba as far as
+ * Garibaldi, then one number is skipped before Porta Genova (0x36c). Other
  * numbers are looked up in the RicaricaMi station database, which uses the same numbering
  * (metro = transport type 1, Trenord = 7 or 9).
  */
